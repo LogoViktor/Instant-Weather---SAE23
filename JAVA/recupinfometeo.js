@@ -1,221 +1,308 @@
-// Fonction pour convertir les températures de Celsius en Fahrenheit
-function convertToFahrenheit(celsius) {
-    return (celsius * 9 / 5) + 32;
-}
+document.addEventListener('DOMContentLoaded', () => {
+    const API_TOKEN = 'fcb5f51c5214d3f6eb00a99b82c438fbd7cfefc58a44586c7e1e3af1db18ce79';
 
-// Fonction pour changer la langue de l'application
-function switchLanguage() {
-    // Récupère la langue actuelle de la page
-    const currentLang = document.documentElement.lang;
-    // Définit la nouvelle langue en fonction de la langue actuelle
-    const newLang = currentLang === 'fr' ? 'en' : 'fr';
-    document.documentElement.lang = newLang;
-
-    // Met à jour les éléments de texte en fonction de la nouvelle langue
-    document.querySelectorAll('[data-key]').forEach(element => {
-        const key = element.getAttribute('data-key');
-        if (translations[newLang][key]) {
-            element.textContent = translations[newLang][key];
-        }
-    });
-
-    // Met à jour les options de sélection pour la ville et la date
     const citySelect = document.getElementById('citySelect');
-    if (citySelect) {
-        citySelect.options[0].textContent = translations[newLang].selectCityOption;
-    }
-
+    const daysInput = document.getElementById('days');
+    const daysValue = document.getElementById('daysValue');
     const forecastSelect = document.getElementById('forecastSelect');
-    if (forecastSelect) {
-        forecastSelect.options[0].textContent = translations[newLang].selectDateOption;
-    }
-
-    // Convertit les températures en Fahrenheit si la nouvelle langue est l'anglais
-    if (newLang === 'en') {
-        convertTemperaturesToFahrenheit();
-    }
-}
-
-// Fonction pour convertir les températures affichées en Fahrenheit
-function convertTemperaturesToFahrenheit() {
-    // Sélectionne tous les éléments contenant des températures et les convertit en Fahrenheit
-    const tempElements = document.querySelectorAll('.temperature');
-    tempElements.forEach(element => {
-        const tempInCelsius = parseFloat(element.textContent);
-        const tempInFahrenheit = convertToFahrenheit(tempInCelsius);
-        element.textContent = tempInFahrenheit.toFixed(1) + translations.en.fahrenheit;
-    });
-}
-
-// Ajoute un écouteur d'événement pour le bouton de changement de langue
-document.getElementById('switch-language').addEventListener('click', switchLanguage);
-
-// Fonction pour récupérer les données météorologiques d'une commune à partir d'une API
-function récupérerMétéo(codeCommune, days, latitude, longitude, rain, windSpeed, windDirection) {
-    // Token API pour accéder aux données météorologiques
-    const cléAPI = 'fcb5f51c5214d3f6eb00a99b82c438fbd7cfefc58a44586c7e1e3af1db18ce79';
-
-    // Effectue une requête pour obtenir les données météorologiques
-    fetch(`https://api.meteo-concept.com/api/forecast/daily?insee=${codeCommune}&token=${cléAPI}`)
-        .then(réponse => {
-            if (!réponse.ok) {
-                throw new Error(translations[document.documentElement.lang].networkError);
-            }
-            return réponse.json();
-        })
-        .then(données => {
-            // Affiche les données météorologiques et masques le formulaire d'informations
-            afficherMétéo(données, days, latitude, longitude, rain, windSpeed, windDirection);
-            document.getElementById('infoForm').style.display = 'none';
-            document.getElementById('weatherDisplay').style.display = 'block';
-        })
-        .catch(erreur => {
-            console.error('Erreur:', erreur);
-            // Affiche un message d'erreur si la récupération des données échoue
-            document.getElementById('weatherInfo').textContent = translations[document.documentElement.lang].weatherDataError;
-        });
-}
-
-// Fonction pour afficher les données météorologiques
-function afficherMétéo(données, days, latitude, longitude, rain, windSpeed, windDirection) {
-    // Récupère les éléments du DOM pour afficher les prévisions
-    const forecastSelect = document.getElementById('forecastSelect');
+    const showForecastButton = document.getElementById('showForecast');
+    const refreshButton = document.getElementById('refreshButton');
     const weatherCards = document.getElementById('weatherCards');
-    // Récupère les prévisions pour le nombre de jours spécifié
-    const prévisions = données.forecast.slice(0, days);
-    const dateActuelle = new Date();
-    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    const weatherInfo = document.getElementById('weatherInfo');
+    const infoForm = document.getElementById('infoForm');
+    const weatherDisplay = document.getElementById('weatherDisplay');
+    const currentDate = document.getElementById('currentDate');
 
-    // Remplit la liste déroulante avec les dates des prévisions
-    forecastSelect.innerHTML = `<option value="" data-key="selectDateOption">${translations[document.documentElement.lang].selectDateOption}</option>`;
-    prévisions.forEach((prévision, index) => {
-        const datePrévision = new Date(dateActuelle);
-        datePrévision.setDate(dateActuelle.getDate() + index);
-        const datePrévisionFormatée = datePrévision.toLocaleDateString(document.documentElement.lang === 'fr' ? 'fr-FR' : 'en-US', options);
-        forecastSelect.innerHTML += `<option value="${index}">${datePrévisionFormatée}</option>`;
+    if (!citySelect || !daysInput || !daysValue || !forecastSelect || !showForecastButton || !refreshButton || !weatherCards) return;
+
+    const state = {
+        data: null,
+        days: Number(daysInput.value) || 3,
+        selectedIndex: 0,
+        options: null
+    };
+
+    let currentFetchController = null;
+
+    const CACHE_TTL_MS = 15 * 60 * 1000;
+
+    const cacheKey = (codeCommune, days) => `meteo:${codeCommune}:${days}`;
+    const readCache = (key) => {
+        try {
+            const raw = localStorage.getItem(key);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed?.ts || !parsed?.data) return null;
+            if (Date.now() - parsed.ts > CACHE_TTL_MS) return null;
+            return parsed.data;
+        } catch {
+            return null;
+        }
+    };
+    const writeCache = (key, data) => {
+        try { localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data })); } catch {}
+    };
+
+    const setInfo = (message = '', type = '') => {
+        if (!weatherInfo) return;
+        weatherInfo.textContent = message;
+        weatherInfo.classList.remove('loading', 'success', 'error');
+        if (type) weatherInfo.classList.add(type);
+    };
+
+    const updateCurrentDate = () => {
+        if (!currentDate) return;
+        currentDate.textContent = new Date().toLocaleDateString('fr-FR', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+        });
+    };
+
+    const updateDaysLabel = () => {
+        state.days = Number(daysInput.value) || 1;
+        daysValue.textContent = `${state.days} ${state.days > 1 ? 'jours' : 'jour'}`;
+    };
+
+    const applyBackground = (probarain, sunHours, cardId) => {
+        const weatherCard = document.getElementById(`weather-card-${cardId}`);
+        if (!weatherCard) return;
+
+        let backgroundImage = 'url("IMAGES/couvert.png")';
+        let textColorClass = 'text-blanc';
+
+        if (probarain > 90 && sunHours <= 2) {
+            backgroundImage = 'url("IMAGES/grandepluie.png")';
+        } else if (probarain > 70 && sunHours <= 4) {
+            backgroundImage = 'url("IMAGES/pluie_fort.png")';
+        } else if (probarain > 40 && sunHours <= 6) {
+            backgroundImage = 'url("IMAGES/pluie.png")';
+        } else if (sunHours > 10 && probarain <= 10) {
+            backgroundImage = 'url("IMAGES/grandsoleil.png")';
+            textColorClass = 'text-noir';
+        } else if (sunHours > 8 && probarain <= 20) {
+            backgroundImage = 'url("IMAGES/soleil.png")';
+        } else if (sunHours > 6 && probarain <= 30) {
+            backgroundImage = 'url("IMAGES/partiellement_nuageux.png")';
+            textColorClass = 'text-noir';
+        } else if (sunHours > 4 && probarain <= 40) {
+            backgroundImage = 'url("IMAGES/nuageux_clair.png")';
+            textColorClass = 'text-noir';
+        } else if (sunHours > 2 && probarain <= 50) {
+            backgroundImage = 'url("IMAGES/nuageux.png")';
+        }
+
+        weatherCard.style.backgroundImage = backgroundImage;
+        weatherCard.classList.remove('text-blanc', 'text-noir');
+        weatherCard.classList.add(textColorClass);
+    };
+
+    const remplirSelecteurDates = (count) => {
+        forecastSelect.innerHTML = '<option value="">--Sélectionnez une date--</option>';
+        const baseDate = new Date();
+
+        for (let i = 0; i < count; i += 1) {
+            const d = new Date(baseDate);
+            d.setDate(baseDate.getDate() + i);
+
+            const option = document.createElement('option');
+            option.value = String(i);
+            option.textContent = d.toLocaleDateString('fr-FR', {
+                weekday: 'long',
+                day: '2-digit',
+                month: 'long'
+            });
+            forecastSelect.appendChild(option);
+        }
+
+        forecastSelect.style.display = 'block';
+    };
+
+    const getWeatherIcon = (probarain, sunHours) => {
+        if (probarain >= 80) return '🌧️';
+        if (sunHours >= 8 && probarain <= 20) return '☀️';
+        if (sunHours >= 4) return '⛅';
+        return '☁️';
+    };
+
+    const setLoadingState = (loading) => {
+        showForecastButton.disabled = loading;
+        forecastSelect.disabled = loading;
+        refreshButton.disabled = loading;
+        showForecastButton.textContent = loading ? 'Chargement...' : 'Afficher les prévisions';
+        if (weatherDisplay) weatherDisplay.setAttribute('aria-busy', loading ? 'true' : 'false');
+    };
+
+    const buildDateLabels = (count) => {
+        const baseDate = new Date();
+        const labels = [];
+        for (let i = 0; i < count; i += 1) {
+            const d = new Date(baseDate);
+            d.setDate(baseDate.getDate() + i);
+            labels.push(d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit' }));
+        }
+        return labels;
+    };
+
+    const emitWeatherData = () => {
+        if (!state.data) return;
+        const forecast = state.data.forecast.slice(0, state.days);
+        const payload = {
+            city: state.data.city?.name || '',
+            labels: buildDateLabels(forecast.length),
+            forecast,
+            selectedIndex: state.selectedIndex
+        };
+        document.dispatchEvent(new CustomEvent('weather:data', { detail: payload }));
+    };
+
+    const emitWeatherReset = () => {
+        document.dispatchEvent(new CustomEvent('weather:reset'));
+    };
+
+    const resetWeatherSection = () => {
+        state.data = null;
+        state.selectedIndex = 0;
+        state.options = null;
+        if (infoForm) infoForm.style.display = 'block';
+        forecastSelect.style.display = 'none';
+        forecastSelect.innerHTML = '<option value="">--Sélectionnez une date--</option>';
+        weatherCards.innerHTML = '';
+        refreshButton.style.display = 'none';
+        setInfo('');
+        setLoadingState(false);
+        emitWeatherReset();
+    };
+
+    const fetchMeteo = async (codeCommune) => {
+        if (currentFetchController) currentFetchController.abort();
+        currentFetchController = new AbortController();
+
+        const key = cacheKey(codeCommune, state.days);
+        const cached = readCache(key);
+        if (cached) return cached;
+
+        const response = await fetch(
+            `https://api.meteo-concept.com/api/forecast/daily?insee=${codeCommune}&token=${API_TOKEN}`,
+            { signal: currentFetchController.signal }
+        );
+
+        if (!response.ok) throw new Error('Erreur réseau ou serveur météo.');
+        const data = await response.json();
+
+        if (!data?.city?.name || !Array.isArray(data?.forecast) || data.forecast.length === 0) {
+            throw new Error('Données météo indisponibles pour cette commune.');
+        }
+
+        writeCache(key, data);
+        return data;
+    };
+
+    const renderForecastCard = () => {
+        if (!state.data || !state.options) return;
+        const previsions = state.data.forecast.slice(0, state.days);
+        const prevision = previsions[state.selectedIndex];
+        if (!prevision) return;
+
+        const { latitude, longitude, rain, windSpeed, windDirection } = state.options;
+        const icon = getWeatherIcon(prevision.probarain, prevision.sun_hours);
+
+        weatherCards.innerHTML = `
+            <div class="weather-card" id="weather-card-${state.selectedIndex}">
+                <div class="weather-card-head">
+                    <h2>${icon} Prévisions pour ${state.data.city.name}</h2>
+                </div>
+                <div class="weather-grid">
+                    <p><strong>Température min :</strong> ${prevision.tmin}°C</p>
+                    <p><strong>Température max :</strong> ${prevision.tmax}°C</p>
+                    <p><strong>Probabilité de pluie :</strong> ${prevision.probarain}%</p>
+                    <p><strong>Ensoleillement :</strong> ${prevision.sun_hours} h</p>
+                    ${rain ? `<p><strong>Cumul de pluie :</strong> ${prevision.rr10} mm</p>` : ''}
+                    ${windSpeed ? `<p><strong>Vent moyen :</strong> ${prevision.wind10m} km/h</p>` : ''}
+                    ${windDirection ? `<p><strong>Direction du vent :</strong> ${prevision.dirwind10m}°</p>` : ''}
+                    ${latitude ? `<p><strong>Latitude :</strong> ${state.data.city.latitude}</p>` : ''}
+                    ${longitude ? `<p><strong>Longitude :</strong> ${state.data.city.longitude}</p>` : ''}
+                </div>
+            </div>
+        `;
+
+        applyBackground(prevision.probarain, prevision.sun_hours, state.selectedIndex);
+    };
+
+    const refreshDateOptionsAndRender = () => {
+        if (!state.data) return;
+        const maxDays = Math.min(state.days, state.data.forecast.length);
+        if (maxDays <= 0) {
+            setInfo('Aucune prévision disponible.', 'error');
+            return;
+        }
+        remplirSelecteurDates(maxDays);
+        if (state.selectedIndex > maxDays - 1) state.selectedIndex = 0;
+        forecastSelect.value = String(state.selectedIndex);
+        renderForecastCard();
+        emitWeatherData();
+    };
+
+    daysInput.addEventListener('input', () => {
+        updateDaysLabel();
+        refreshDateOptionsAndRender();
     });
 
-    forecastSelect.style.display = 'block';
+    showForecastButton.addEventListener('click', async () => {
+        const codeCommune = citySelect.value;
+        if (!codeCommune) {
+            alert('Veuillez sélectionner une ville.');
+            return;
+        }
 
-    // Ajoute un écouteur d'événement pour afficher les détails de la météo sélectionnée
-    forecastSelect.addEventListener('change', function() {
-        const selectedIndex = this.value;
-        if (selectedIndex !== "") {
-            const prévision = prévisions[selectedIndex];
-            const datePrévision = new Date(dateActuelle);
-            datePrévision.setDate(dateActuelle.getDate() + parseInt(selectedIndex));
-            const datePrévisionFormatée = datePrévision.toLocaleDateString(document.documentElement.lang === 'fr' ? 'fr-FR' : 'en-US', options);
+        state.options = {
+            latitude: document.getElementById('latitude')?.checked || false,
+            longitude: document.getElementById('longitude')?.checked || false,
+            rain: document.getElementById('rain')?.checked || false,
+            windSpeed: document.getElementById('windSpeed')?.checked || false,
+            windDirection: document.getElementById('windDirection')?.checked || false
+        };
+        state.days = Number(daysInput.value) || 1;
 
-            // Définit l'unité de température en fonction de la langue
-            const tempUnit = document.documentElement.lang === 'en' ? translations.en.fahrenheit : translations.fr.celsius;
-            const tmin = document.documentElement.lang === 'en' ? convertToFahrenheit(prévision.tmin).toFixed(1) : prévision.tmin;
-            const tmax = document.documentElement.lang === 'en' ? convertToFahrenheit(prévision.tmax).toFixed(1) : prévision.tmax;
+        setLoadingState(true);
+        setInfo('Chargement des prévisions...', 'loading');
 
-            // Crée une carte météo avec les informations pertinentes
-            const weatherCard = `
-                <div class="weather-card" id="weather-card-${selectedIndex}">
-                    <h2>${translations[document.documentElement.lang].forecastFor} ${données.city.name}</h2>
-                    <h3>
-                        <p>${translations[document.documentElement.lang].minTemp} : ${tmin}${tempUnit}</p>
-                        <p>${translations[document.documentElement.lang].maxTemp} : ${tmax}${tempUnit}</p>
-                        <p>${translations[document.documentElement.lang].rainProb} : ${prévision.probarain}%</p>
-                        <p>${translations[document.documentElement.lang].sunHours} : ${prévision.sun_hours}</p>
-                    </h3>
-                    ${latitude ? `<h3><p>Latitude : ${données.city.latitude}</p></h3>` : ''}
-                    ${longitude ? `<h3><p>Longitude : ${données.city.longitude}</p></h3>` : ''}
-                    ${rain ? `<h3><p>${translations[document.documentElement.lang].rain} : ${prévision.rr10} mm</p></h3>` : ''}
-                    ${windSpeed ? `<h3><p>${translations[document.documentElement.lang].avgWind} : ${prévision.wind10m} km/h</p></h3>` : ''}
-                    ${windDirection ? `<h3><p>${translations[document.documentElement.lang].windDirection} : ${prévision.dirwind10m}°</p></h3>` : ''}
-                </div>
-            `;
+        try {
+            state.data = await fetchMeteo(codeCommune);
+            state.selectedIndex = 0;
+            refreshDateOptionsAndRender();
 
-            weatherCards.innerHTML = weatherCard;
-            // Applique un arrière-plan en fonction des conditions météo
-            applyBackground(prévision.probarain, prévision.sun_hours, selectedIndex);
+            if (infoForm) infoForm.style.display = 'none';
+            if (weatherDisplay) weatherDisplay.style.display = 'block';
+            refreshButton.style.display = 'block';
+            forecastSelect.focus();
+            weatherCards.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            setInfo('Prévisions chargées.', 'success');
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            console.error('Erreur météo:', error);
+            setInfo(error.message || 'Erreur lors de la récupération des données météo.', 'error');
+        } finally {
+            currentFetchController = null;
+            setLoadingState(false);
         }
     });
 
-    document.getElementById('refreshButton').style.display = 'block';
-}
+    forecastSelect.onchange = () => {
+        if (forecastSelect.value === '') return;
+        state.selectedIndex = Number(forecastSelect.value);
+        renderForecastCard();
+        emitWeatherData();
+    };
 
-// Fonction pour appliquer un arrière-plan en fonction des conditions météo
-function applyBackground(probarain, sun_hours, cardId) {
-    let backgroundImage;
-    let textColorClass;
+    refreshButton.addEventListener('click', () => {
+        resetWeatherSection();
+        state.days = Number(daysInput.value) || 3;
+    });
 
-    // Définit l'image de fond et la couleur du texte en fonction des conditions météo
-    if (probarain > 90 && sun_hours <= 2) {
-        backgroundImage = 'url("IMAGES/grandepluie.png")';
-        textColorClass = 'text-blanc';
-    } else if (probarain > 70 && sun_hours <= 4) {
-        backgroundImage = 'url("IMAGES/pluie_fort.png")';
-        textColorClass = 'text-blanc';
-    } else if (probarain > 40 && sun_hours <= 6) {
-        backgroundImage = 'url("IMAGES/pluie.png")';
-        textColorClass = 'text-blanc';
-    } else if (sun_hours > 10 && probarain <= 10) {
-        backgroundImage = 'url("IMAGES/grandsoleil.png")';
-        textColorClass = 'text-noir';
-    } else if (sun_hours > 8 && probarain <= 20) {
-        backgroundImage = 'url("IMAGES/soleil.png")';
-        textColorClass = 'text-blanc';
-    } else if (sun_hours > 6 && probarain <= 30) {
-        backgroundImage = 'url("IMAGES/partiellement_nuageux.png")';
-        textColorClass = 'text-noir';
-    } else if (sun_hours > 4 && probarain <= 40) {
-        backgroundImage = 'url("IMAGES/nuageux_clair.png")';
-        textColorClass = 'text-noir';
-    } else if (sun_hours > 2 && probarain <= 50) {
-        backgroundImage = 'url("IMAGES/nuageux.png")';
-        textColorClass = 'text-blanc';
-    } else {
-        backgroundImage = 'url("IMAGES/couvert.png")';
-        textColorClass = 'text-blanc';
-    }
+    document.addEventListener('app:resetWeatherUI', resetWeatherSection);
 
-    // Applique l'image de fond et la couleur du texte à la carte météo
-    const weatherCard = document.getElementById(`weather-card-${cardId}`);
-    weatherCard.style.backgroundImage = backgroundImage;
-    weatherCard.classList.remove('text-blanc', 'text-noir');
-    weatherCard.classList.add(textColorClass);
-}
-
-// Ajoute un écouteur d'événement pour mettre à jour la valeur affichée du nombre de jours
-document.getElementById('days').addEventListener('input', function() {
-    const daysValueElement = document.getElementById('daysValue');
-    const days = parseInt(this.value);
-    const currentLang = document.documentElement.lang;
-
-    // Met à jour le texte en fonction du nombre de jours
-    if (days === 1) {
-        daysValueElement.textContent = `${days} ${translations[currentLang].days}`;
-    } else {
-        daysValueElement.textContent = `${days} ${translations[currentLang].daysPlural}`;
-    }
-});
-
-// Ajoute un écouteur d'événement pour afficher les prévisions météo
-document.getElementById('showForecast').addEventListener('click', function() {
-    // Récupère les valeurs des champs du formulaire
-    const codeVilleSélectionnée = document.getElementById('citySelect').value;
-    const days = parseInt(document.getElementById('days').value);
-    const latitude = document.getElementById('latitude').checked;
-    const longitude = document.getElementById('longitude').checked;
-    const rain = document.getElementById('rain').checked;
-    const windSpeed = document.getElementById('windSpeed').checked;
-    const windDirection = document.getElementById('windDirection').checked;
-
-    if (codeVilleSélectionnée) {
-        // Masque le bouton de changement de langue et récupère les données météo
-        document.getElementById('switch-language').style.display = 'none';
-        récupérerMétéo(codeVilleSélectionnée, days, latitude, longitude, rain, windSpeed, windDirection);
-    } else {
-        // Affiche une alerte si aucune ville n'est sélectionnée
-        alert(translations[document.documentElement.lang].selectCity);
-    }
-});
-
-// Ajoute un écouteur d'événement pour rafraîchir la page
-document.getElementById('refreshButton').addEventListener('click', function() {
-    location.reload();
+    updateCurrentDate();
+    updateDaysLabel();
 });

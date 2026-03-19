@@ -3,90 +3,117 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title data-key="title">Instant Weather</title>
+    <title>Instant Weather</title>
     <link rel="stylesheet" href="CSS/styles.css">
+    <link rel="stylesheet" href="CSS/charts.css">
 </head>
 <body>
     <video autoplay muted loop playsinline id="background-video">
         <source src="VIDEO/video_ciel.mp4" type="video/mp4" />
     </video>
-    <!-- Bouton pour changer la langue de l'application -->
-    <button id="switch-language">🇫🇷 / 🇺🇸</button>
-    <div class="container">
-        <!-- Titre principal de l'application -->
-        <h1 data-key="instantWeather">Instant Weather</h1>
-        <div id="currentDate"></div>
+
+    <main class="container">
+        <header class="hero">
+            <h1>Instant Weather</h1>
+            <p class="subtitle">Prévisions météo détaillées pour les communes françaises</p>
+            <div id="currentDate" aria-live="polite"></div>
+        </header>
+
         <div id="infoForm">
-            <!-- Formulaire pour saisir le code postal -->
             <form id="postalCodeForm">
-                <!-- Champ pour le code postal -->
-                <label for="postalCode" data-key="postalCodeLabel">Code Postal :</label>
-                <input autocomplete="off" type="text" id="postalCode" name="postalCode" required>
-                <!-- Bouton pour soumettre le formulaire -->
-                <button type="submit" data-key="searchButton">Rechercher</button>
+                <label for="postalCode">Code Postal :</label>
+                <input
+                    autocomplete="off"
+                    type="text"
+                    id="postalCode"
+                    name="postalCode"
+                    required
+                    inputmode="numeric"
+                    pattern="\d{5}"
+                    maxlength="5"
+                    placeholder="Ex : 75001"
+                    aria-describedby="postalCodeHint"
+                >
+                <small id="postalCodeHint" class="field-hint">Format attendu : 5 chiffres (ex : 75001)</small>
+                <button type="submit">Rechercher</button>
             </form>
-            <!-- Liste déroulante pour sélectionner une ville, initialement masquée -->
-            <label for="forecastSelect" class="visually-hidden" data-key="selectDateOption">Sélectionnez une date :</label>
+
+            <label for="citySelect" class="visually-hidden">Sélectionnez une ville</label>
             <select id="citySelect" style="display:none;">
-                <option value="" data-key="selectCityOption">--Sélectionnez une ville--</option>
+                <option value="">--Sélectionnez une ville--</option>
             </select>
-            <!-- Conteneur pour le formulaire des prévisions météo, initialement masqué -->
             <div id="weatherFormContainer" style="display:none;">
                 <form id="weatherForm">
-                    <!-- Groupe de formulaire pour sélectionner le nombre de jours de prévision -->
                     <div class="form-group">
-                        <label for="days" data-key="daysLabel">Nombre de jours pour les prévisions (1 à 7) :</label>
-                        <input autocomplete="off" type="range" id="days" name="days" min="1" max="7" value="1">
-                        <span id="daysValue" data-key="daysValue">1 jour</span>
+                        <label for="days">Nombre de jours pour les prévisions (1 à 7) :</label>
+                        <input autocomplete="off" type="range" id="days" name="days" min="1" max="7" value="3" aria-label="Nombre de jours de prévision">
+                        <div class="range-meta">
+                            <span>1 jour</span>
+                            <span id="daysValue">3 jours</span>
+                            <span>7 jours</span>
+                        </div>
                     </div>
-                    <!-- Groupe de formulaire pour sélectionner des informations supplémentaires -->
+
                     <div class="form-group">
-                        <label data-key="additionalInfoLabel">Informations supplémentaires à afficher :</label>
+                        <label>Informations supplémentaires à afficher :</label>
                         <div class="checkbox-group">
-                            <!-- Cases à cocher pour sélectionner des informations supplémentaires -->
                             <div class="checkbox-item">
                                 <input type="checkbox" id="latitude" name="latitude">
-                                <label for="latitude" data-key="latitudeLabel">Latitude</label>
+                                <label for="latitude">Latitude</label>
                             </div>
                             <div class="checkbox-item">
                                 <input type="checkbox" id="longitude" name="longitude">
-                                <label for="longitude" data-key="longitudeLabel">Longitude</label>
+                                <label for="longitude">Longitude</label>
                             </div>
                             <div class="checkbox-item">
                                 <input type="checkbox" id="rain" name="rain">
-                                <label for="rain" data-key="rainLabel">Cumul de pluie sur la journée en mm</label>
+                                <label for="rain">Cumul de pluie sur la journée en mm</label>
                             </div>
                             <div class="checkbox-item">
                                 <input type="checkbox" id="windSpeed" name="windSpeed">
-                                <label for="windSpeed" data-key="windSpeedLabel">Vent moyen à 10 mètres en km/h</label>
+                                <label for="windSpeed">Vent moyen à 10 mètres en km/h</label>
                             </div>
                             <div class="checkbox-item">
                                 <input type="checkbox" id="windDirection" name="windDirection">
-                                <label for="windDirection" data-key="windDirectionLabel">Direction du vent en degrés (0 à 360°)</label>
+                                <label for="windDirection">Direction du vent en degrés (0 à 360°)</label>
                             </div>
                         </div>
                     </div>
-                    <!-- Bouton pour afficher les prévisions météo -->
-                    <button type="button" id="showForecast" data-key="showForecastButton">Afficher les prévisions</button>
+
+                    <button type="button" id="showForecast">Afficher les prévisions</button>
                 </form>
             </div>
         </div>
-        <!-- Section pour afficher les prévisions météo -->
-        <div id="weatherDisplay" class="weather-display">
-            <!-- Liste déroulante pour sélectionner une date de prévision, initialement masquée -->
-            <label for="citySelect" class="visually-hidden" data-key="selectDateOption">Sélectionnez une date :</label>
+
+        <section id="weatherDisplay" class="weather-display" aria-busy="false">
+            <label for="forecastSelect" class="visually-hidden">Sélectionnez une date :</label>
             <select id="forecastSelect" style="display:none;">
-                <option value="" data-key="selectDateOption">--Sélectionnez une date--</option>
+                <option value="">--Sélectionnez une date--</option>
             </select>
-            <!-- Conteneur pour afficher les cartes météo -->
+            <p id="weatherInfo" aria-live="polite" role="status"></p>
             <div id="weatherCards"></div>
-            <!-- Bouton pour rafraîchir la page, initialement masqué -->
-            <button id="refreshButton" style="display:none;" data-key="refreshButton">Retour à l'accueil</button>
-        </div>
-    </div>
-    <!-- Scripts JavaScript pour les fonctionnalités de l'application -->
-    <script src="JAVA/recupinfoville.js"></script>
-    <script src="JAVA/recupinfometeo.js"></script>
-    <script src="JAVA/traduction.js"></script>
+
+            <section id="weatherCharts" class="weather-charts" style="display:none;" aria-label="Graphiques météo">
+                <article class="chart-card">
+                    <h3>Évolution des températures</h3>
+                    <canvas id="tempChart" width="600" height="260" role="img" aria-label="Graphique des températures minimales et maximales par jour">
+                        Votre navigateur ne supporte pas les graphiques canvas.
+                    </canvas>
+                </article>
+                <article class="chart-card">
+                    <h3>Pluie & Ensoleillement</h3>
+                    <canvas id="rainSunChart" width="600" height="260" role="img" aria-label="Graphique pluie et ensoleillement par jour">
+                        Votre navigateur ne supporte pas les graphiques canvas.
+                    </canvas>
+                </article>
+            </section>
+
+            <button id="refreshButton" style="display:none;">Nouvelle recherche</button>
+        </section>
+    </main>
+
+    <script src="JAVA/recupinfoville.js" defer></script>
+    <script src="JAVA/recupinfometeo.js" defer></script>
+    <script src="JAVA/charts.js" defer></script>
 </body>
 </html>

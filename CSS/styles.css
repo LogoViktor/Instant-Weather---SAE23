@@ -49,11 +49,22 @@ body {
     color: #fff;
     padding: 20px;
     border-radius: 12px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.28);
     text-align: center;
     width: 90%;
-    max-width: 500px;
+    max-width: 640px;
     margin-top: 20px;
+    backdrop-filter: blur(4px);
+}
+
+/* Style des sous-titres */
+.subtitle {
+    margin-top: -6px;
+    margin-bottom: 18px;
+    opacity: 0.9;
+    font-size: 0.95rem;
+    color: #e8f6ff;
 }
 
 /* Style des groupes de formulaire */
@@ -108,11 +119,17 @@ button {
     cursor: pointer;
     font-size: 1em;
     transition: background-color 0.3s;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
 }
 
 /* Effet de survol pour les boutons */
 button:hover {
     background: linear-gradient(135deg, #4c9b50, #976b6b);
+}
+
+button:disabled {
+    opacity: 0.7;
+    cursor: wait;
 }
 
 /* Style du bouton de rafraîchissement */
@@ -146,9 +163,14 @@ button:hover {
 
 /* Style des informations météo */
 #weatherInfo {
-    margin-top: 20px;
-    font-size: 1.1em;
+    margin-top: 12px;
+    min-height: 1.4em;
+    font-weight: 600;
 }
+
+#weatherInfo.loading { color: #fff59d; }
+#weatherInfo.success { color: #c8e6c9; }
+#weatherInfo.error { color: #ffcdd2; }
 
 /* Style du bouton de soumission du formulaire de code postal */
 #postalCodeForm button[type="submit"] {
@@ -163,10 +185,30 @@ button:hover {
 
 /* Style de la carte météo */
 .weather-card {
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 16px;
     margin-top: 16px;
     background-color: #333333;
+    background-size: cover;
+    background-position: center;
+    min-height: 260px;
+    text-align: left;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    backdrop-filter: blur(2px);
+}
+
+.weather-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.28);
+}
+
+.weather-card-head h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* Style pour le texte blanc */
@@ -231,7 +273,7 @@ button:hover {
     /* Styles pour les grands écrans */
     .container {
         width: 70%;
-        max-width: 600px;
+        max-width: 640px;
         padding: 30px;
     }
 
@@ -242,5 +284,161 @@ button:hover {
     button {
         padding: 16px 32px;
         font-size: 1.2em;
+    }
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+    outline: 3px solid #ffd54f;
+    outline-offset: 2px;
+}
+
+.hero h1 {
+    margin: 0;
+    letter-spacing: 0.4px;
+    font-size: clamp(1.6rem, 2.5vw, 2.2rem);
+}
+
+.range-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #e0f7fa;
+    font-size: 0.9rem;
+    margin-top: 6px;
+}
+
+#weatherDisplay {
+    margin-top: 12px;
+    display: grid;
+    gap: 14px;
+}
+
+#forecastSelect {
+    margin-top: 6px;
+}
+
+.weather-card-head {
+    margin-bottom: 12px;
+    backdrop-filter: blur(2px);
+}
+
+.weather-card-head h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.weather-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+}
+
+.weather-grid p {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.25);
+    backdrop-filter: blur(1px);
+}
+
+.field-hint {
+    display: block;
+    margin-top: -2px;
+    margin-bottom: 10px;
+    color: #d7eefc;
+    font-size: 0.82rem;
+    text-align: left;
+}
+
+#postalCodeForm,
+#weatherForm {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 10px;
+    padding: 14px;
+}
+
+input[type="range"] {
+    width: 100%;
+    accent-color: #ffd54f;
+}
+
+#weatherInfo.loading,
+#weatherInfo.success,
+#weatherInfo.error {
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: rgba(0, 0, 0, 0.18);
+}
+
+/* ===== Responsive layout widening (override) ===== */
+.container {
+    width: min(96vw, 1280px);
+    max-width: 1280px;
+    padding: clamp(16px, 2vw, 30px);
+}
+
+#infoForm,
+#weatherDisplay {
+    width: 100%;
+}
+
+#weatherDisplay {
+    grid-template-columns: 1fr;
+    gap: 16px;
+}
+
+.weather-card {
+    min-height: unset;
+}
+
+.weather-grid {
+    grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+    .weather-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1024px) {
+    .container {
+        width: min(95vw, 1360px);
+        max-width: 1360px;
+    }
+
+    .weather-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    #weatherDisplay {
+        gap: 18px;
+    }
+}
+
+@media (max-width: 480px) {
+    body {
+        padding: 10px;
+    }
+
+    .container {
+        width: 100%;
+        border-radius: 10px;
+    }
+
+    button {
+        width: 100%;
+    }
+
+    .range-meta {
+        font-size: 0.8rem;
+    }
+
+    .weather-grid p {
+        font-size: 0.92rem;
     }
 }

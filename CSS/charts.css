@@ -1,0 +1,62 @@
+.weather-charts {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+}
+
+.chart-card {
+    background: linear-gradient(160deg, rgba(7, 30, 56, 0.62), rgba(12, 46, 86, 0.45));
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 14px;
+    padding: 14px;
+    text-align: left;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
+    backdrop-filter: blur(4px);
+}
+
+.chart-card h3 {
+    margin: 0 0 10px 0;
+    color: #ecf8ff;
+    font-size: 1rem;
+    letter-spacing: 0.2px;
+}
+
+.chart-card canvas {
+    width: 100%;
+    height: auto;
+    min-height: 260px;
+    border-radius: 10px;
+    background: radial-gradient(circle at top, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+}
+
+@media (min-width: 768px) {
+    .weather-charts {
+        grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    }
+}
+
+@media (min-width: 900px) {
+    .weather-charts {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (min-width: 1200px) {
+    .chart-card {
+        padding: 16px;
+    }
+
+    .chart-card canvas {
+        min-height: 300px;
+    }
+}
+
+@media (max-width: 480px) {
+    .chart-card {
+        padding: 10px;
+    }
+
+    .chart-card canvas {
+        min-height: 210px;
+    }
+}
