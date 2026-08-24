@@ -35,7 +35,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (refreshButton) refreshButton.style.display = 'none';
         if (infoForm) infoForm.style.display = 'block';
         document.dispatchEvent(new CustomEvent('app:resetWeatherUI'));
-        document.dispatchEvent(new CustomEvent('weather:reset'));
     };
 
     const FETCH_TIMEOUT_MS = 10000;
