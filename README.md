@@ -52,6 +52,19 @@ Le site Instant Weather V2 peut être utilisé entièrement au clavier.
 - **API Météo-Concept** - Données météorologiques
 - **API Geo Gouv** - Géolocalisation des communes françaises
 
+## Configuration
+
+Le token Météo-Concept n’est plus stocké dans le JavaScript.
+
+1. Ouvrez `/home/runner/work/Instant-Weather---SAE23/Instant-Weather---SAE23/index.html`.
+2. Renseignez le token dans la balise :
+
+```html
+<meta name="meteo-api-token" content="VOTRE_TOKEN_ICI">
+```
+
+Sans ce token, l’application bloque volontairement le chargement des prévisions météo.
+
 ## Contraintes et Normes :
 
 - Le projet est responsive et conforme aux validateurs HTML et CSS du W3C.

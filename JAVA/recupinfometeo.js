@@ -1,6 +1,4 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const API_TOKEN = 'fcb5f51c5214d3f6eb00a99b82c438fbd7cfefc58a44586c7e1e3af1db18ce79';
-
     const citySelect = document.getElementById('citySelect');
     const daysInput = document.getElementById('days');
     const daysValue = document.getElementById('daysValue');
@@ -25,6 +23,25 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentFetchController = null;
 
     const CACHE_TTL_MS = 15 * 60 * 1000;
+    const API_TOKEN = (document.querySelector('meta[name="meteo-api-token"]')?.content || '').trim();
+
+    const escapeHTML = (value) => String(value)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+
+    const toFiniteNumber = (value, fallback = null) => {
+        const n = Number(value);
+        return Number.isFinite(n) ? n : fallback;
+    };
+
+    const formatValue = (value, unit = '') => {
+        const n = toFiniteNumber(value, null);
+        if (n === null) return 'N/A';
+        return `${n}${unit}`;
+    };
 
     const cacheKey = (codeCommune, days) => `meteo:${codeCommune}:${days}`;
     const readCache = (key) => {
@@ -127,7 +144,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const setLoadingState = (loading) => {
-        showForecastButton.disabled = loading;
+        showForecastButton.disabled = loading || !API_TOKEN;
         forecastSelect.disabled = loading;
         refreshButton.disabled = loading;
         showForecastButton.textContent = loading ? 'Chargement...' : 'Afficher les prévisions';
@@ -176,6 +193,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const fetchMeteo = async (codeCommune) => {
+        if (!API_TOKEN) throw new Error('Configuration API manquante. Ajoutez le token météo dans la balise meta "meteo-api-token".');
         if (currentFetchController) currentFetchController.abort();
         currentFetchController = new AbortController();
 
@@ -184,7 +202,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (cached) return cached;
 
         const response = await fetch(
-            `https://api.meteo-concept.com/api/forecast/daily?insee=${codeCommune}&token=${API_TOKEN}`,
+            `https://api.meteo-concept.com/api/forecast/daily?insee=${encodeURIComponent(codeCommune)}&token=${encodeURIComponent(API_TOKEN)}`,
             { signal: currentFetchController.signal }
         );
 
@@ -211,18 +229,18 @@ document.addEventListener('DOMContentLoaded', () => {
         weatherCards.innerHTML = `
             <div class="weather-card" id="weather-card-${state.selectedIndex}">
                 <div class="weather-card-head">
-                    <h2>${icon} Prévisions pour ${state.data.city.name}</h2>
+                    <h2>${icon} Prévisions pour ${escapeHTML(state.data.city.name || 'Commune inconnue')}</h2>
                 </div>
                 <div class="weather-grid">
-                    <p><strong>Température min :</strong> ${prevision.tmin}°C</p>
-                    <p><strong>Température max :</strong> ${prevision.tmax}°C</p>
-                    <p><strong>Probabilité de pluie :</strong> ${prevision.probarain}%</p>
-                    <p><strong>Ensoleillement :</strong> ${prevision.sun_hours} h</p>
-                    ${rain ? `<p><strong>Cumul de pluie :</strong> ${prevision.rr10} mm</p>` : ''}
-                    ${windSpeed ? `<p><strong>Vent moyen :</strong> ${prevision.wind10m} km/h</p>` : ''}
-                    ${windDirection ? `<p><strong>Direction du vent :</strong> ${prevision.dirwind10m}°</p>` : ''}
-                    ${latitude ? `<p><strong>Latitude :</strong> ${state.data.city.latitude}</p>` : ''}
-                    ${longitude ? `<p><strong>Longitude :</strong> ${state.data.city.longitude}</p>` : ''}
+                    <p><strong>Température min :</strong> ${formatValue(prevision.tmin, '°C')}</p>
+                    <p><strong>Température max :</strong> ${formatValue(prevision.tmax, '°C')}</p>
+                    <p><strong>Probabilité de pluie :</strong> ${formatValue(prevision.probarain, '%')}</p>
+                    <p><strong>Ensoleillement :</strong> ${formatValue(prevision.sun_hours, ' h')}</p>
+                    ${rain ? `<p><strong>Cumul de pluie :</strong> ${formatValue(prevision.rr10, ' mm')}</p>` : ''}
+                    ${windSpeed ? `<p><strong>Vent moyen :</strong> ${formatValue(prevision.wind10m, ' km/h')}</p>` : ''}
+                    ${windDirection ? `<p><strong>Direction du vent :</strong> ${formatValue(prevision.dirwind10m, '°')}</p>` : ''}
+                    ${latitude ? `<p><strong>Latitude :</strong> ${formatValue(state.data.city.latitude)}</p>` : ''}
+                    ${longitude ? `<p><strong>Longitude :</strong> ${formatValue(state.data.city.longitude)}</p>` : ''}
                 </div>
             </div>
         `;
@@ -305,4 +323,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     updateCurrentDate();
     updateDaysLabel();
+    if (!API_TOKEN) {
+        setInfo('Token API météo absent. Configurez la balise meta "meteo-api-token".', 'error');
+        setLoadingState(false);
+    }
 });
